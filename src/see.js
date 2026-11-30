@@ -11,7 +11,7 @@
   const bucket = pred => uniq(active.filter(pred).map(describe));
 
   const result = {
-    click: bucket(el => !isFile(el) && isClick(el)).filter(clickable),
+    click: uniq(active.filter(el => !isFile(el) && isClick(el) && clickable(el)).map(describe)),
     fill: bucket(isFill),
     select: bucket(isSelect),
     toggle: bucket(isToggle),
