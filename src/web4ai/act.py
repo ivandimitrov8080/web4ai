@@ -22,6 +22,29 @@ class SeeType(Enum):
 with open(f"{get_project_root()}/src/see.js", "r") as f:
     SEE = f.read()
 
+_FILEC = """
+e => {
+  const T = n => (n.getAttribute('type') || '').toLowerCase();
+  const isFileInput = n => !!n && n.tagName === 'INPUT' && T(n) === 'file';
+  const forId = e.getAttribute('for');
+  const byFor = forId ? document.getElementById(forId) : null;
+  const file = isFileInput(e) ? e
+    : isFileInput(byFor) ? byFor
+    : e.querySelector('input[type=file]')
+    || (e.nextElementSibling && e.nextElementSibling.matches('input[type=file]') ? e.nextElementSibling : null)
+    || (e.closest('label') && e.closest('label').querySelector('input[type=file]')) || null;
+  return {
+    tag: e.tagName.toLowerCase(),
+    role: e.getAttribute('role'),
+    file: !!file,
+    editable: e.matches('input, textarea, select') || e.isContentEditable,
+  };
+}
+"""
+
+async def _probe(el):
+    return await el.evaluate(_FILEC)
+
 def get_page(ctx: Context) -> int:
     req = ctx.request_context
     if req:
@@ -74,19 +97,19 @@ async def click(selector: str, browser: BrowserCtx, ctx: Context) -> str:
     """
     p = await page(browser, ctx)
     el = await p.query_selector(selector)
-    if el:
-        type = await el.get_attribute("type")
-        match type:
-            case "file":
-                return "File input should not be clicked. Use attach tool instead."
-            case _:
-                href = await el.get_attribute("href")
-                if href and not href.lower().startswith(("javascript:", "mailto:", "tel:")):
-                    url = urljoin(p.url, href)
-                    return await go(url, browser, ctx)
-                await el.click()
-    else:
+    if not el:
         return "Element not found on page."
+    info = await _probe(el)
+    if info["file"]:
+        return (f"{selector} opens a file chooser. Call attach(selector={selector!r}, "
+                f"file='<absolute path>') instead of clicking it.")
+    if info["editable"]:
+        return (f"{selector} is a text field, not a button. Call type_text("
+                f"selector={selector!r}, text=...) instead.")
+    href = await el.get_attribute("href")
+    if href and not href.lower().startswith(("javascript:", "mailto:", "tel:")):
+        return await go(urljoin(p.url, href), browser, ctx)
+    await el.click()
     return "ok"
 
 async def attach(selector: str, file: str, browser: BrowserCtx, ctx: Context) -> str:
@@ -98,15 +121,18 @@ async def attach(selector: str, file: str, browser: BrowserCtx, ctx: Context) ->
     """
     p = await page(browser, ctx)
     el = await p.query_selector(selector)
-    if el:
-        type = await el.get_attribute("type") or ""
-        if type == "file":
-            await el.set_input_files(file)
-        else:
-            return "Element is not of type file so files can't be attached."
-    else:
+    if not el:
         return "Element not found on page."
+    target = await el.evaluate_handle("e => e.tagName === 'INPUT' && e.type === 'file' ? e :"
+                                      " e.closest('label')?.querySelector('input[type=file]')"
+                                      " || e.querySelector('input[type=file]') || null")
+    handle = target.as_element()
+    if handle is None:
+        return (f"{selector} is not associated with a file input. Run see(type='file') "
+                f"and pass that selector.")
+    await handle.set_input_files(file)
     return "ok"
+
 
 async def type_text(selector: str, text: str, browser: BrowserCtx, ctx: Context) -> str:
     """
@@ -116,10 +142,17 @@ async def type_text(selector: str, text: str, browser: BrowserCtx, ctx: Context)
     """
     p = await page(browser, ctx)
     el = await p.query_selector(selector)
-    if el:
-        await el.fill(text)
-    else:
+    if not el:
         return "Element not found on page."
+    info = await _probe(el)
+    if info["file"]:
+        return (f"{selector} is a file upload control, not a text field. Call "
+                f"attach(selector={selector!r}, file='<absolute path>') instead.")
+    if not info["editable"]:
+        return (f"{selector} is a <{info['tag']}> and is not editable, so nothing can be "
+                f"typed into it. Use see(type='fill') to get the real field, or attach() "
+                f"if you are trying to upload a file.")
+    await el.fill(text)
     return "ok"
 
     
