@@ -3,35 +3,22 @@
   const actionable = Array.from(document.querySelectorAll(selector));
   const active = actionable.filter(enabled)
 
-  const clickableElements = active
-    .filter(isClick)
-    .filter(clickable)
-    .filter(isNotFile)
-    .map(describe)
-  const fillable = active
-    .filter(isFill)
-    .map(describe)
-  const toggleable = active
-    .filter(isToggle)
-    .map(describe)
-  const navigatable = active
-    .filter(isNavigate)
-    .map(describe)
-  const selectable = active
-    .filter(isSelect)
-    .map(describe)
-  const files = active
-    .filter(isFile)
-    .map(describe)
+  const uniq = list => {
+    const seen = new Set();
+    return list.filter(d => (seen.has(d.selector) ? false : (seen.add(d.selector), true)));
+  };
 
+  const bucket = pred => uniq(active.filter(pred).map(describe));
 
-  let result = {}
-  result.click = clickableElements
-  result.select = selectable
-  result.fill = fillable
-  result.toggle = toggleable
-  result.navigate = navigatable
-  result.file = files
+  const result = {
+    click: bucket(el => !isFile(el) && isClick(el)).filter(clickable),
+    fill: bucket(isFill),
+    select: bucket(isSelect),
+    toggle: bucket(isToggle),
+    navigate: bucket(isNavigate),
+    file: bucket(isFile)
+  };
+
   return type == "all" ?
     JSON.stringify(result, null, 2)
     : JSON.stringify(result[type], null, 2)
@@ -48,6 +35,11 @@ const selector = [
   // interactivity attributes
   '[tabindex]', '[contenteditable]', '[onclick]'
 ];
+
+const USE = {
+  click: 'click', fill: 'type_text', toggle: 'click', select: 'click',
+  navigate: 'go', file: 'attach'
+};
 
 
 const resolveIds = ids =>
@@ -133,14 +125,45 @@ const hrefOf = el => {
   } catch { return null; }
 };
 
-const describe = el => {
-  const result = {
-    context: context(el) || undefined,
-    type: el.type || undefined,
-    selector: toSelector(el),
-    href: hrefOf(el) || undefined
+const fileControl = (el, depth = 0) => {
+  if (el.nodeType !== 1) return null;
+  if (el.tagName === 'INPUT' && TYPE(el) === 'file') return el;
+
+  const forId = el.getAttribute('for');
+  const byFor = forId ? document.getElementById(forId) : null;
+  for (const cand of [byFor,
+    el.querySelector?.('input[type=file]'),
+    el.nextElementSibling?.matches?.('input[type=file]') ? el.nextElementSibling : null]) {
+    if (cand && cand.tagName === 'INPUT' && TYPE(cand) === 'file') return cand;
   }
-  return result
+  const lbl = depth < 2 && el.closest?.('label');
+  return lbl && lbl !== el ? fileControl(lbl, depth + 1) : null;
+};
+const describe = el => {
+  const file = fileControl(el);
+  const kind = file ? 'file' : isFill(el) ? 'fill' : isSelect(el) ? 'select'
+    : isToggle(el) ? 'toggle' : isNavigate(el) ? 'navigate' : 'click';
+  const out = {
+    context: context(el) || undefined,
+    tag: el.tagName.toLowerCase(),
+    role: ROLE(el) || undefined,
+    use: USE[kind],
+    selector: file ? toSelector(file) : toSelector(el)
+  };
+  if (file) {
+    out.accept = file.getAttribute('accept') || undefined;
+    out.multiple = file.multiple || undefined;
+    out.hidden = !pwVisible(file) || undefined;
+    if (file !== el) out.affordance = toSelector(el);
+  }
+  if (kind === 'fill') {
+    out.placeholder = el.getAttribute('placeholder') || undefined;
+    out.value = el.value || undefined;
+    out.required = el.required || undefined;
+  }
+  if (kind === 'toggle') out.checked = !!el.checked;
+  if (kind === 'navigate') out.href = hrefOf(el);
+  return out;
 };
 
 const enabled = el => {
@@ -166,5 +189,5 @@ const isClick = el => !isNavigate(el) && (
   el.tagName === 'BUTTON' || el.tagName === 'SUMMARY'
   || ROLE(el) === 'button' || el.hasAttribute('onclick')
   || el.tabIndex >= 0 || el.isContentEditable === false && ROLE(el) === 'menuitem');
-const isFile = el => el.type == "file"
+const isFile = el => !!fileControl(el)
 const isNotFile = el => !isFile(el)
