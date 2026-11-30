@@ -27,10 +27,10 @@
 
   let result = {}
   result.click = clickableElements
+  result.select = selectable
   result.fill = fillable
   result.toggle = toggleable
   result.navigate = navigatable
-  result.select = selectable
   result.file = files
   return type == "all" ?
     JSON.stringify(result, null, 2)

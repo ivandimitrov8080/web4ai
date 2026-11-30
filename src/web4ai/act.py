@@ -12,12 +12,12 @@ class SeeMode(Enum):
 
 class SeeType(Enum):
     ALL = "all"
-    CLICKABLE = "click"
-    SELECTABLE = "select"
-    FILLABLE = "fill"
-    TOGGLEABLE = "toggle"
-    NAGIVATABLE = "navigate"
-    FILE = "files"
+    CLICK = "click"
+    SELECT = "select"
+    FILL = "fill"
+    TOGGLE = "toggle"
+    NAGIVATE = "navigate"
+    FILE = "file"
 
 with open(f"{get_project_root()}/src/see.js", "r") as f:
     SEE = f.read()
@@ -45,6 +45,7 @@ async def see(browser: BrowserCtx, ctx: Context, mode: SeeMode = SeeMode.ACTIONA
       mode:
         ACTIONABLE: return a structure representing all actionable elements with their css selectors.
         ARIA: return an aria snapshot of the page.
+      type: The type of html elements to return
     """
     with open(f"{get_project_root()}/src/see.js", "r") as f:
         SEE = f.read()
@@ -53,7 +54,7 @@ async def see(browser: BrowserCtx, ctx: Context, mode: SeeMode = SeeMode.ACTIONA
         case SeeMode.ARIA:
             return await p.aria_snapshot()
         case SeeMode.ACTIONABLE:
-            return await p.evaluate(SEE, type.value)
+            return await p.evaluate(SEE, type.value) or "No such type exists on this page."
 
 
 async def go(url: str, browser: BrowserCtx, ctx: Context) -> str:
