@@ -6,18 +6,11 @@ from fastmcp import FastMCP
 from web4ai import act, read
 from web4ai.lifespan import web_lifespan
 
-mcp = FastMCP("web4ai search/fetch web content on steroids", lifespan=web_lifespan)
+mcp = FastMCP("web4ai search/fetch/act on web content (on steroids)", lifespan=web_lifespan)
 
-def register_tools(tools):
-    if "act" in tools:
-        act.register_tools(mcp)
-    if "read" in tools:
-        read.register_tools(mcp)
-
-async def print_tools():
-    tools = await mcp.list_tools()
-    for tool in tools:
-        print(tool.name)
+def register_tools():
+    act.register_tools(mcp)
+    read.register_tools(mcp)
 
 def main() -> str | None:
     parser = argparse.ArgumentParser(
@@ -29,6 +22,5 @@ def main() -> str | None:
     parser.add_argument("-t", "--tools", default="act,read")
     parser.add_argument("-s", "--stateless", action="store_true")
     args = parser.parse_args()
-    register_tools(args.tools)
-    run(print_tools())
+    register_tools()
     run(mcp.run_http_async(transport="http", host=args.host, port=int(args.port), stateless=args.stateless))
