@@ -1,10 +1,11 @@
 from enum import Enum
+from urllib.parse import urljoin
 
 from fastmcp import Context, FastMCP
-from urllib.parse import urljoin
 
 from web4ai.lifespan import BrowserCtx
 from web4ai.util import get_project_root
+
 
 class SeeMode(Enum):
     ARIA = "aria"
@@ -70,8 +71,6 @@ async def see(browser: BrowserCtx, ctx: Context, mode: SeeMode = SeeMode.ACTIONA
         ARIA: return an aria snapshot of the page.
       type: The type of html elements to return
     """
-    with open(f"{get_project_root()}/src/see.js", "r") as f:
-        SEE = f.read()
     p = await page(browser, ctx)
     match mode:
         case SeeMode.ARIA:

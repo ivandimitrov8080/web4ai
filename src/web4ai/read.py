@@ -1,19 +1,45 @@
-from urllib.parse import urlparse
-
 from crawl4ai import (
     CacheMode,
     CrawlerRunConfig,
     DefaultMarkdownGenerator,
+    JsonCssExtractionStrategy,
     PruningContentFilterLXML,
 )
 from fastmcp import FastMCP
-from requests import get
-from toon import encode
 
 from web4ai.lifespan import Crawler
 from web4ai.util import rg
 
-config = CrawlerRunConfig(
+search_schema = {
+    "name": "ddg-react",
+    "baseSelector": "li[data-layout='organic'] article[data-testid='result']",
+    "fields": [
+        {"name": "title",   "selector": "[data-testid='result-title-a']", "type": "text"},
+        {"name": "url",     "selector": "[data-testid='result-title-a']", "type": "attribute",
+         "attribute": "href"},
+        {"name": "display_url", "selector": "[data-testid='result-extras-url-link']", "type": "text"},
+        {"name": "snippet", "selector": "[data-result='snippet']", "type": "text"},
+        {"name": "sitelinks", "selector": "ul li[id^='sl-']", "type": "nested_list",
+         "fields": [
+             {"name": "label", "selector": "h3", "type": "text"},
+             {"name": "url",   "selector": "a",  "type": "attribute", "attribute": "href"},
+         ]},
+    ],
+}
+
+search_config = CrawlerRunConfig(
+    cache_mode=CacheMode.BYPASS,
+    session_id="ddg",
+    wait_for="css:li[data-layout='organic'] article[data-testid='result']",
+    page_timeout=25_000,
+    delay_before_return_html=0.4,
+    extraction_strategy=JsonCssExtractionStrategy(search_schema),
+    exclude_external_links=False,
+    word_count_threshold=1,
+    remove_overlay_elements=True,
+)
+
+fetch_config = CrawlerRunConfig(
     excluded_tags=["nav", "footer", "header", "aside", "form"],
     exclude_external_links=True,
     exclude_social_media_links=True,
@@ -27,14 +53,17 @@ config = CrawlerRunConfig(
             threshold=0.45, threshold_type="dynamic", min_word_threshold=5)),
 )
 
-def search(query: str) -> str:
+async def search(query: str, crawler: Crawler) -> str:
     """Search the web for query.
     Args:
     query: The search terms to look up.
     """
-    results = get("http://localhost:8080/search", params={"format": "json", "q": query}).json()["results"]
-    data = [{"title": a["title"], "url": a["url"]} for a in results if urlparse(a["url"]).hostname]
-    return encode(data)
+    r = await crawler.arun(
+        f"https://duckduckgo.com?q={query}",
+        data={"q": query},
+        config=search_config,
+    )
+    return r.extracted_content
 
 
 async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end = 10_000_000) -> str:
@@ -53,7 +82,7 @@ async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end 
     start: The start line before filtering with a pattern. Default: 1
     end: The end line before filtering with a pattern. Default: 10_000_000
     """
-    r = await crawler.arun(url, config=config)
+    r = await crawler.arun(url, config=fetch_config)
     if r.markdown is not None:
         lines = r.markdown.splitlines()[start-1:end]
         return rg("\n".join(lines), pattern)

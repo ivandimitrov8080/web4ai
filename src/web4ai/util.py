@@ -1,5 +1,5 @@
-from os import getenv
 import subprocess
+from os import getenv
 from pathlib import Path
 
 
