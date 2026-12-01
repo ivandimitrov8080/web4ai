@@ -47,9 +47,9 @@ def _clean(href: str, base: str = "https://duckduckgo.com/") -> str:
     href = href.strip()
     if href.startswith("//"):
         href = "https:" + href
-    href = urljoin(base, href)          # handles /l/?... and /settings etc.
+    href = urljoin(base, href)
     u = urlparse(href)
-    if u.path.startswith("/l/"):        # /l/?uddg=<encoded target>
+    if u.path.startswith("/l/"):
         target = parse_qs(u.query).get("uddg", [""])[0]
         if target:
             return unquote(target)
