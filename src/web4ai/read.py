@@ -1,7 +1,7 @@
 import html
 import json
 import re
-from urllib.parse import parse_qs, unquote, urljoin, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlparse
 
 from crawl4ai import (
     CacheMode,
@@ -102,17 +102,32 @@ fetch_config = CrawlerRunConfig(
             threshold=0.45, threshold_type="dynamic", min_word_threshold=5)),
 )
 
-async def search(query: str, crawler: Crawler) -> str:
+async def search(query: str,
+                 crawler: Crawler,
+                 n: int = 10,
+                 kl: str = "wt-wt",
+                 df: str = "",
+                 page: int = 0) -> str:
     """Search the web for query.
     Args:
-    query: The search terms to look up.
+      query: The search terms to look up.
+      n: Limit the number of results returned (max 10)
+      kl: The duckduckgo region to search in.
+      df: The date filter - query results published in this window.
+      page: The results page to query.
     """
+    params = {"q": query, "kl": kl}
+    if df:
+        params["df"] = df
+    if page:
+        params["s"] = str(page * 10)
+    url = f"https://duckduckgo.com?{urlencode(params)}"
     r = await crawler.arun(
-        f"https://duckduckgo.com?q={query}",
+        url,
         data={"q": query},
         config=search_config,
     )
-    return postprocess_search(r.extracted_content)
+    return postprocess_search(r.extracted_content, n=n)
 
 
 async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end = 10_000_000) -> str:
