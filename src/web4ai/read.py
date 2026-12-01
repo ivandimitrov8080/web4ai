@@ -1,6 +1,7 @@
 import html
 import json
 import re
+from enum import Enum
 from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlparse
 
 from crawl4ai import (
@@ -102,12 +103,24 @@ fetch_config = CrawlerRunConfig(
             threshold=0.45, threshold_type="dynamic", min_word_threshold=5)),
 )
 
+class DateFilter(str, Enum):
+    DAY = "d"
+    WEEK = "w"
+    MONTH = "m"
+    YEAR = "y"
+
+class SafeSearch(int, Enum):
+    OFF = -2
+    MODERATE = -1
+    STRICT = 1
+
 async def search(query: str,
                  crawler: Crawler,
                  n: int = 10,
                  kl: str = "wt-wt",
-                 df: str = "",
-                 page: int = 0) -> str:
+                 df: DateFilter | None = None,
+                 page: int = 0,
+                 kp: SafeSearch = SafeSearch.OFF) -> str:
     """Search the web for query.
     Args:
       query: The search terms to look up.
@@ -115,16 +128,16 @@ async def search(query: str,
       kl: The duckduckgo region to search in.
       df: The date filter - query results published in this window.
       page: The results page to query.
+      kp: Save search (-2 off, -1 moderate, 1 strict)
     """
-    params = {"q": query, "kl": kl}
+    params = {"q": query, "kl": kl, "kp": str(kp.value)}
     if df:
-        params["df"] = df
+        params["df"] = df.value
     if page:
         params["s"] = str(page * 10)
     url = f"https://duckduckgo.com?{urlencode(params)}"
     r = await crawler.arun(
         url,
-        data={"q": query},
         config=search_config,
     )
     return postprocess_search(r.extracted_content, n=n)
