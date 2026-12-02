@@ -104,6 +104,7 @@ fetch_config = CrawlerRunConfig(
 )
 
 class DateFilter(str, Enum):
+    NONE = ""
     DAY = "d"
     WEEK = "w"
     MONTH = "m"
@@ -118,7 +119,7 @@ async def search(query: str,
                  crawler: Crawler,
                  n: int = 10,
                  kl: str = "wt-wt",
-                 df: DateFilter | None = None,
+                 df: DateFilter = DateFilter.NONE,
                  page: int = 0,
                  kp: SafeSearch = SafeSearch.OFF) -> str:
     """Search the web for query.
