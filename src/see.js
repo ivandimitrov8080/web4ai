@@ -5,14 +5,14 @@
   // ---- identity -------------------------------------------------------------
   const ROLE = el => (el.getAttribute('role') || '').toLowerCase();
   const TYPE = el => (el.getAttribute('type') || '').toLowerCase();
-  const TAG  = el => (el.localName || el.tagName || '').toLowerCase();
+  const TAG = el => (el.localName || el.tagName || '').toLowerCase();
 
   // ---- absolute structural selector: html > body > ... > tag:nth-of-type(n) --
   // Pure read-only walk. No ids, no classes, no data-attributes are ever written.
   const toSelector = el => {
     if (!el || el.nodeType !== 1) return null;
     const parts = [];
-    let node = el;
+    let node = el, top = el;
     while (node && node.nodeType === 1) {
       const parent = node.parentElement;
       const root = node.getRootNode ? node.getRootNode() : null;
@@ -24,12 +24,14 @@
       if (siblings) {
         const tag = TAG(node);
         const same = Array.from(siblings).filter(c => c.nodeType === 1 && TAG(c) === tag);
-        if (same.length > 1) part += `=:nth-of-type(${same.indexOf(node) + 1})=`;
+        if (same.length > 1) part += ':nth-of-type(' + (same.indexOf(node) + 1) + ')';
       }
       parts.unshift(part);
-      if (!container) break;            // html, or detached
+      if (!container) break;
+      top = container;
       node = container;
     }
+    if (top !== document.documentElement) return null;   // detached/partial path
     return parts.length ? parts.join(' > ') : null;
   };
 
@@ -90,7 +92,7 @@
 
   const isNavigate = el => !!hrefOf(el);
   const isFile = el => !!fileControl(el);
-  const NON_TEXT = new Set(['checkbox','radio','submit','button','reset','image','file','hidden','range','color']);
+  const NON_TEXT = new Set(['checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'file', 'hidden', 'range', 'color']);
   const FOCUSABLE = 'input, select, textarea, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="searchbox"]';
 
   const isFill = el => el.tagName === 'TEXTAREA' || el.isContentEditable
@@ -145,7 +147,7 @@
       || clean(el.getAttribute('title'))
       || clean(el.getAttribute('alt'))
       || clean(el.textContent).slice(0, 80)
-      || (el.name ? `=[name=${el.name}]=` : '');
+      || (el.name ? 'field "' + el.name + '"' : '');
     return out || null;
   };
 
