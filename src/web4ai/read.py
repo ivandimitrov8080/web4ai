@@ -1,6 +1,4 @@
-import html
 import json
-import re
 from enum import Enum
 from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlparse
 
@@ -18,28 +16,28 @@ from web4ai.lifespan import Crawler
 from web4ai.util import rg
 
 search_schema = {
-    "name": "ddg-react",
-    "baseSelector": "li[data-layout='organic'] article[data-testid='result']",
+    "name": "ddg-lite",
+    "baseSelector": "tr:has(a.result-link)",
     "fields": [
-        {"name": "title",   "selector": "[data-testid='result-title-a']", "type": "html"},
-        {"name": "url",     "selector": "[data-testid='result-title-a']", "type": "attribute",
-         "attribute": "href"},
-        {"name": "display_url", "selector": "[data-testid='result-extras-url-link']", "type": "text"},
-        {"name": "snippet", "selector": "[data-result='snippet']", "type": "html"},
-        {"name": "sitelinks", "selector": "ul li[id^='sl-']", "type": "nested_list",
-         "fields": [
-             {"name": "label", "selector": "h3", "type": "text"},
-             {"name": "url",   "selector": "a",  "type": "attribute", "attribute": "href"},
-         ]},
+        {
+            "name": "url",
+            "selector": "a.result-link",
+            "type": "attribute", "attribute": "href"
+        },
+        {
+            "name": "title",
+            "selector": "a.result-link",
+            "type": "text"
+        },
+        {
+            "name": "snippet",
+            "source": "+ tr",
+            "selector": "td.result-snippet",
+            "type": "text",
+            "default": None
+        },
     ],
 }
-
-def _text(s: str) -> str:
-    if not s:
-        return ""
-    s = re.sub(r"<br\s*/?>", " ", s)
-    s = re.sub(r"<[^>]+>", "", s)
-    return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 def _clean(href: str, base: str = "https://duckduckgo.com/") -> str:
     if not href:
@@ -55,38 +53,19 @@ def _clean(href: str, base: str = "https://duckduckgo.com/") -> str:
             return unquote(target)
     return href
 
-def postprocess_search(raw: str, n: int = 10) -> str:
-    out, seen_titles = [], set()
-    for it in json.loads(raw or "[]"):
-        u = _clean(it.get("url") or "")
-        if not u.startswith("http") or "duckduckgo.com/y.js" in u:
-            continue
-        title = _text(it.get("title"))
-        key = re.sub(r"\W+", "", title.lower())
-        if not key or key in seen_titles:          # collapses mirror duplicates
-            continue
-        seen_titles.add(key)
-        out.append({
-            "title": title,
-            "url": u,
-            "snippet": _text(it.get("snippet")),
-            "sitelinks": [{"label": _text(s.get("label")), "url": s.get("url")}
-                          for s in (it.get("sitelinks") or [])],
-        })
-        if len(out) >= n:
-            break
+def postprocess_search(raw: str) -> str:
+    out = []
+    l = json.loads(raw) or []
+    for i in l:
+        i["url"] = _clean(i["url"])
+        out.append(i)
     return encode(out) if out else encode({"error": "no results parsed"})
 
 search_config = CrawlerRunConfig(
     cache_mode=CacheMode.BYPASS,
-    session_id="ddg",
-    wait_for="css:li[data-layout='organic'] article[data-testid='result']",
-    page_timeout=25_000,
-    delay_before_return_html=0.4,
+    page_timeout=10_000,
     extraction_strategy=JsonCssExtractionStrategy(search_schema),
-    exclude_external_links=False,
     word_count_threshold=1,
-    remove_overlay_elements=True,
 )
 
 fetch_config = CrawlerRunConfig(
@@ -117,7 +96,6 @@ class SafeSearch(int, Enum):
 
 async def search(query: str,
                  crawler: Crawler,
-                 n: int = 10,
                  kl: str = "wt-wt",
                  df: DateFilter = DateFilter.NONE,
                  page: int = 0,
@@ -136,12 +114,12 @@ async def search(query: str,
         params["df"] = df.value
     if page:
         params["s"] = str(page * 10)
-    url = f"https://duckduckgo.com?{urlencode(params)}"
+    url = f"https://lite.duckduckgo.com/lite?{urlencode(params)}"
     r = await crawler.arun(
         url,
         config=search_config,
     )
-    return postprocess_search(r.extracted_content, n=n)
+    return postprocess_search(r.extracted_content)
 
 
 async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end = 10_000_000) -> str:
