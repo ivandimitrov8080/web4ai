@@ -106,8 +106,11 @@ async def click(selector: str, browser: BrowserCtx, ctx: Context) -> str:
         return (f"{selector} is a text field, not a button. Call type_text("
                 f"selector={selector!r}, text=...) instead.")
     href = await el.get_attribute("href")
-    if href and not href.lower().startswith(("javascript:", "mailto:", "tel:")):
-        return await go(urljoin(p.url, href), browser, ctx)
+    if href:
+        if href.lower().startswith("http"):
+            return await go(urljoin(p.url, href), browser, ctx)
+        else:
+            return "This clickable element wants to open a href with a non-http scheme. Ignore."
     await el.click()
     return "ok"
 
