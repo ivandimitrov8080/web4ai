@@ -1,20 +1,14 @@
-
-from fastmcp import Context
-
-from web4ai.act.go import go
-from web4ai.act.page import page
 from web4ai.act.probe import probe
-from web4ai.lifespan import BrowserCtx
+from web4ai.lifespan import CurrentPage
 
 
-async def click(selector: str, browser: BrowserCtx, ctx: Context) -> str:
+async def click(selector: str, page: CurrentPage) -> str:
     """
     Click an element.
     Args:
       selector: The selector found in see
     """
-    p = await page(browser, ctx)
-    el = await p.query_selector(selector)
+    el = await page.query_selector(selector)
     if not el:
         return "Element not found on page."
     info = await probe(el)
@@ -28,6 +22,6 @@ async def click(selector: str, browser: BrowserCtx, ctx: Context) -> str:
         """
     href = await el.get_attribute("href")
     if href:
-        return await go(href, browser, ctx)
+        return "This click object has a href attribute. Use go(url) instead."
     await el.click()
     return "ok"

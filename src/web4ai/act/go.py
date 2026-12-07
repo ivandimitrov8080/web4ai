@@ -1,9 +1,6 @@
 from urllib.parse import urljoin, urlsplit
 
-from fastmcp import Context
-
-from web4ai.act.page import page
-from web4ai.lifespan import BrowserCtx
+from web4ai.lifespan import CurrentPage
 
 WEB_SCHEMES = {"http", "https"}
 
@@ -16,18 +13,17 @@ def resolve(base: str, href: str) -> str | None:
         return None
     return absu
 
-async def go(url: str, browser: BrowserCtx, ctx: Context) -> str:
+async def go(url: str, page: CurrentPage) -> str:
     """
     Visit a URL in the current browser page.
     Args:
       url: Absolute or relative URL.
     """
-    p = await page(browser, ctx)
-    target = resolve(p.url, url)
+    target = resolve(page.url or "", url)
     if target is None:
         return f"Scheme not supported or no-op: {url}"
     try:
-        await p.goto(target)
+        await page.goto(target)
     except TimeoutError as e:
         return f"Navigation failed: {url} ({type(e).__name__})"
-    return p.url
+    return page.url

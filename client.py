@@ -4,20 +4,33 @@ from asyncio import TaskGroup, run
 from fastmcp import Client
 
 SERVER = "http://127.0.0.1:5353/mcp"
+client = Client(SERVER)
 
-async def call_page(client, id):
+def go(url: str, id: int):
+    return client.call_tool("go", {"url": url}, meta={"agent_id": id})
+
+def see(type: str, id: int):
+    return client.call_tool("see", {"type": type}, meta={"agent_id": id})
+
+def attach(selector: str, file: str, id: int):
+    return client.call_tool("attach", {"selector": selector, "file": file}, meta={"agent_id": id})
+
+def release(id: int):
+    return client.call_tool("release", meta={"agent_id": id})
+
+async def call_page(id):
     #print((await client.call_tool("search", {"query": "nixos wiki"})).content[0].text)
-    print((await client.call_tool("go", {"url": "https://demo.automationtesting.in/Register.html"}, meta={"page": id})).content[0].text)
-    print((await client.call_tool("see", {"type": "all"}, meta={"page": id})).content[0].text)
-    print((await client.call_tool("attach", {"selector": "#imagesrc", "file": "/home/ivand/pic/carb.jpg"}, meta={"page": id})).content[0].text)
+    async with TaskGroup() as tg:
+        tg.create_task(go("https://demo.automationtesting.in/Register.html", id))
+        tg.create_task(see("all", id))
+        tg.create_task(attach("#imagesrc", "/home/ivand/pic/carb.jpg", id))
+        tg.create_task(release(id))
 
     #print((await client.call_tool("click", {"selector": "#job-1137387 > td:nth-of-type(5) > a"}, meta={"page": id})).content[0].text)
 async def main():
-    async with Client(SERVER, timeout=60) as client:
-        try:
-            await call_page(client, 0)
-        except Exception as exc:
-            print(f"{type(exc).__name__}: {exc}")
-
+    async with client:
+        async with TaskGroup() as tg:
+            for i in range(10):
+                tg.create_task(call_page(i))
 
 run(main())

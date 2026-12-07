@@ -9,7 +9,10 @@ from crawl4ai.async_crawler_strategy import AsyncPlaywrightCrawlerStrategy
 from fastmcp import Context
 from fastmcp.dependencies import CurrentContext, Depends
 from fastmcp.server.lifespan import lifespan
-from patchright.async_api import BrowserContext, Playwright, async_playwright
+from patchright.async_api import BrowserContext, Page, Playwright, async_playwright
+
+from web4ai.lifespan.lock import lock
+from web4ai.lifespan.page import page
 
 HOME = Path.home()
 
@@ -44,6 +47,20 @@ async def web_lifespan(_):
 
 _current_context = CurrentContext()
 
+def agent_id(ctx: Context = _current_context) -> str:
+    req = ctx.request_context
+    if req:
+        meta = req.meta
+        if not meta:
+            raise RuntimeError
+        key = "agent_id"
+        if meta[key]:
+            return meta[key]
+        else:
+            return "default"
+    else:
+        return "default"
+
 @asynccontextmanager
 async def get_playwright(ctx: Context = _current_context):
     yield ctx.lifespan_context["pw"]
@@ -56,6 +73,14 @@ async def get_browser_context(ctx: Context = _current_context):
 async def get_crawler(ctx: Context = _current_context):
     yield ctx.lifespan_context["crawler"]
 
+@asynccontextmanager
+async def get_current_page(ctx: Context = _current_context):
+    browser = ctx.lifespan_context["context"]
+    id = agent_id(ctx)
+    async with lock(id):
+        yield await page(browser, id)
+
 PW = Annotated[Playwright, Depends(get_playwright)]
 BrowserCtx = Annotated[BrowserContext, Depends(get_browser_context)]
 Crawler = Annotated[AsyncWebCrawler, Depends(get_crawler)]
+CurrentPage = Annotated[Page, Depends(get_current_page)]

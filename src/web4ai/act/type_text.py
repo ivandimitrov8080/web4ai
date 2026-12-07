@@ -1,18 +1,16 @@
-from fastmcp import Context
 
-from web4ai.act.page import page
+
 from web4ai.act.probe import probe
-from web4ai.lifespan import BrowserCtx
+from web4ai.lifespan import CurrentPage
 
 
-async def type_text(selector: str, text: str, browser: BrowserCtx, ctx: Context) -> str:
+async def type_text(selector: str, text: str, page: CurrentPage) -> str:
     """
     Type text into an element.
     Args:
       selector: The selector found in aria_snapshot
     """
-    p = await page(browser, ctx)
-    el = await p.query_selector(selector)
+    el = await page.query_selector(selector)
     if not el:
         return "Element not found on page."
     info = await probe(el)

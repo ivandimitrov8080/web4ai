@@ -1,20 +1,16 @@
 
-from fastmcp import Context
-
-from web4ai.act.page import page
 from web4ai.act.probe import probe
-from web4ai.lifespan import BrowserCtx
+from web4ai.lifespan import CurrentPage
 
 
-async def attach(selector: str, file: str, browser: BrowserCtx, ctx: Context) -> str:
+async def attach(selector: str, file: str, page: CurrentPage) -> str:
     """
     Attach a file.
     Args:
       selector: The selector found in see
       file: Absolute path to file to attach
     """
-    p = await page(browser, ctx)
-    el = await p.query_selector(selector)
+    el = await page.query_selector(selector)
     if not el:
         return "Element not found on page."
     info = await probe(el)
