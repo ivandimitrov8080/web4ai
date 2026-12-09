@@ -25,7 +25,6 @@ async def web_lifespan(_):
         headless=False,
         no_viewport=True,
         chromium_sandbox=True,
-        timeout=180000,
     )
 
     browser_config = BrowserConfig(

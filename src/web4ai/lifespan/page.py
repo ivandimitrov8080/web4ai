@@ -15,4 +15,5 @@ async def page(browser: BrowserContext, id: str) -> Page:
         new_page = await browser.new_page()
         pages[id] = new_page
         new_page.on("close", _drop)
+        new_page.set_default_timeout(30000)
         return pages[id]

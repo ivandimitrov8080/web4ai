@@ -1,23 +1,20 @@
+from patchright.async_api import TimeoutError
 
-from web4ai.act.probe import probe
+from web4ai.act.validate import validate_locator
 from web4ai.lifespan import CurrentPage
 
-
-async def attach(selector: str, file: str, page: CurrentPage) -> str:
+async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
     """
     Attach a file.
     Args:
-      selector: The selector found in see
-      file: Absolute path to file to attach
+      ref: The ref found in see
     """
-    el = await page.query_selector(selector)
-    if not el:
-        return "Element not found on page."
-    info = await probe(el)
-
-    if info["file"]:
-        await el.set_input_files(file)
+    el = page.get_by_ref(ref).first
+    not_valid = await validate_locator(el)
+    if not_valid:
+        return not_valid
+    try:
+        await el.set_input_files(files)
         return "ok"
-    else:
-        return "Input not of type file. Use see(type=file) to get the correct selector."
-
+    except TimeoutError as e:
+        return f"{type(e)}: {e.message}"

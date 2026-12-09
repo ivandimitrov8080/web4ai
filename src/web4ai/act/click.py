@@ -1,27 +1,41 @@
-from web4ai.act.probe import probe
+from typing import Optional
+
+from playwright.async_api import TimeoutError
+from web4ai.act.validate import validate_locator
 from web4ai.lifespan import CurrentPage
 
-
-async def click(selector: str, page: CurrentPage) -> str:
+async def click(ref: str, page: CurrentPage, double_click: Optional[bool]) -> str:
     """
     Click an element.
     Args:
-      selector: The selector found in see
+      ref: The ref found in see
+      double: whether to double click (False)
     """
-    el = await page.query_selector(selector)
-    if not el:
-        return "Element not found on page."
-    info = await probe(el)
-    if info["file"]:
-        return f"""{selector} opens a file chooser. Call attach(selector={selector!r},
-        file='<absolute path>') instead of clicking it.
-        """
-    if info["editable"]:
-        return f"""{selector} is a text field, not a button. Call type_text(
-        selector={selector!r}, text=...) instead.
-        """
-    href = await el.get_attribute("href")
-    if href:
-        return "This click object has a href attribute. Use go(url) instead."
-    await el.click()
-    return "ok"
+    el = page.get_by_ref(ref).first
+    not_valid = await validate_locator(el)
+    if not_valid:
+        return not_valid
+    try:
+        if double_click:
+            await el.dblclick()
+        else:
+            await el.click()
+        return "ok"
+    except TimeoutError as e:
+        return f"{type(e)}: {e.message}"
+
+async def hover(ref: str, page: CurrentPage) -> str:
+    """
+    Hover over an element.
+    Args:
+      ref: The ref found in see
+    """
+    el = page.get_by_ref(ref).first
+    not_valid = await validate_locator(el)
+    if not_valid:
+        return not_valid
+    try:
+        await el.hover()
+        return "ok"
+    except TimeoutError as e:
+        return f"{type(e)}: {e.message}"

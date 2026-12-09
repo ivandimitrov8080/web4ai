@@ -1,37 +1,18 @@
-from enum import Enum
+from typing import Optional
 
 from web4ai.lifespan import CurrentPage
-from web4ai.util import get_project_root
 
-
-class SeeMode(Enum):
-    ARIA = "aria"
-    ACTIONABLE = "actionable"
-
-class SeeType(Enum):
-    ALL = "all"
-    CLICK = "click"
-    SELECT = "select"
-    FILL = "fill"
-    TOGGLE = "toggle"
-    NAGIVATE = "navigate"
-    FILE = "file"
-
-with open(f"{get_project_root()}/src/see.js", "r") as f:
-    SEE = f.read()
-
-async def see(page: CurrentPage, mode: SeeMode = SeeMode.ACTIONABLE, type: SeeType = SeeType.ALL) -> str:
+async def see(page: CurrentPage, depth: Optional[int] = None, boxes: Optional[bool] = None) -> str:
     """
-    Get the page contents depending on the mode.
+    Get the page contents.
     Args:
-      mode:
-        ACTIONABLE: return a structure representing all actionable elements with their css selectors.
-        ARIA: return an aria snapshot of the page.
-      type: The type of html elements to return
-    """
-    match mode:
-        case SeeMode.ARIA:
-            return await page.aria_snapshot()
-        case SeeMode.ACTIONABLE:
-            return await page.evaluate(SEE, type.value) or "No such type exists on this page."
+        boxes : Union[bool, None]
+            When `true`, appends each element's bounding box as `[box=x,y,width,height]` to the snapshot. Coordinates are
+            relative to the viewport, in CSS pixels, as returned by
+            [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
+            Defaults to `false`.
+        depth : Union[int, None]
+            When specified, limits the depth of the snapshot.
 
+    """
+    return await page.aria_snapshot(mode='ai', depth=depth, boxes=boxes)

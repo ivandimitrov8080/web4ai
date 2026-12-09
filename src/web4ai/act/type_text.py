@@ -1,27 +1,21 @@
+from patchright.async_api import TimeoutError
+from web4ai.act.validate import validate_type_text
 
-
-from web4ai.act.probe import probe
 from web4ai.lifespan import CurrentPage
 
-
-async def type_text(selector: str, text: str, page: CurrentPage) -> str:
+async def type_text(ref: str, text: str, page: CurrentPage) -> str:
     """
     Type text into an element.
     Args:
-      selector: The selector found in aria_snapshot
+      ref: The ref found in aria_snapshot
     """
-    el = await page.query_selector(selector)
-    if not el:
-        return "Element not found on page."
-    info = await probe(el)
-    if info["file"]:
-        return f"""{selector} is a file upload control, not a text field.
-        Call attach(selector={selector!r}, file='<absolute path>') instead.
-        """
-    if not info["editable"]:
-        return f"""{selector} is a <{info['tag']}> and is not editable, so nothing can be
-        typed into it. Use see(type='fill') to get the real field, or attach()
-        if you are trying to upload a file.
-        """
-    await el.fill(text)
-    return "ok"
+    text = text.strip()
+    el = page.get_by_ref(ref).first
+    not_valid = await validate_type_text(text, el)
+    if not_valid:
+        return not_valid
+    try:
+        await el.press_sequentially(text, timeout=2000)
+        return "ok"
+    except TimeoutError as e:
+        return f"{type(e)}: {e.message}"
