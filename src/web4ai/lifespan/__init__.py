@@ -69,8 +69,12 @@ async def get_browser_context(ctx: Context = _current_context) -> BrowserContext
     storage_dir.mkdir(parents=True, exist_ok=True)
     state = storage_dir.joinpath("state.json")
     state.write_text("[]")
-    agent_browser_dict[id] = await ctx.lifespan_context["context"].new_context(storage_state=state)
-    return agent_browser_dict[id]
+    c: BrowserContext = await ctx.lifespan_context["context"].new_context(storage_state=state)
+    def drop(_: BrowserContext):
+        agent_browser_dict.pop(id, None)
+    c.on("close", drop)
+    agent_browser_dict[id] = c
+    return c
 
 @asynccontextmanager
 async def get_playwright(ctx: Context = _current_context):

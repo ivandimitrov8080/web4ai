@@ -1,6 +1,6 @@
-from web4ai.lifespan import CurrentPage
+from web4ai.lifespan import BrowserCtx
 
 
-async def release(page: CurrentPage):
-    await page.close()
+async def release(browser: BrowserCtx):
+    await browser.close()
     return "ok"
