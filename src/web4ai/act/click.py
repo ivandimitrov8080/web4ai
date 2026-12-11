@@ -1,5 +1,4 @@
-
-from playwright.async_api import TimeoutError
+from patchright.async_api import TimeoutError
 
 from web4ai.act.validate import validate_locator
 from web4ai.lifespan import CurrentPage

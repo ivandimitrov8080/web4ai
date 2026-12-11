@@ -1,5 +1,7 @@
 from urllib.parse import urljoin, urlsplit
 
+from patchright.async_api import TimeoutError
+
 from web4ai.lifespan import CurrentPage
 
 WEB_SCHEMES = {"http", "https"}
@@ -25,5 +27,5 @@ async def go(url: str, page: CurrentPage) -> str:
     try:
         await page.goto(target)
     except TimeoutError as e:
-        return f"Navigation failed: {url} ({type(e).__name__})"
+        return f"{type(e)}: {e.message}"
     return await page.aria_snapshot(mode="ai")
