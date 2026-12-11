@@ -48,6 +48,7 @@
                     --set PYDANTIC_AI_NO_BANNER 1 \
                     --set PROJECT_ROOT $out
                 '';
+                meta.mainProgram = "web4ai";
               });
         }
       );
