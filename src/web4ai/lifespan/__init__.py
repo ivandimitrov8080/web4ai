@@ -10,7 +10,12 @@ from crawl4ai.async_crawler_strategy import AsyncPlaywrightCrawlerStrategy
 from fastmcp import Context
 from fastmcp.dependencies import CurrentContext, Depends
 from fastmcp.server.lifespan import lifespan
-from patchright.async_api import BrowserContext, Page, Playwright, async_playwright
+from patchright.async_api import (
+    BrowserContext,
+    Page,
+    Playwright,
+    async_playwright,
+)
 
 from web4ai.lifespan.lock import lock
 from web4ai.lifespan.page import get_page, new_page

@@ -6,7 +6,7 @@ from web4ai.lifespan import CurrentPage
 
 async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
     """
-    Attach a file.
+    Attach one or multiple files.
     Args:
       ref: The ref found in see
     """
@@ -15,7 +15,10 @@ async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
     if not_valid:
         return not_valid
     try:
-        await el.set_input_files(files)
+        async with page.expect_file_chooser() as fc:
+            await el.click()
+            chooser = await fc.value
+            await chooser.set_files(files)
         return "ok"
     except TimeoutError as e:
         return f"{type(e)}: {e.message}"
