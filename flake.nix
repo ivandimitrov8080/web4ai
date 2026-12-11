@@ -42,10 +42,6 @@
                     ripgrep
                   ]);
                 nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.makeWrapper ];
-                postInstall = ''
-                  mkdir -p $out/src
-                  cp ${./src/see.js} $out/src/see.js
-                '';
                 postFixup = old.postFixup or "" + ''
                   wrapProgram $out/bin/web4ai \
                     --set CRAWL4AI_NO_CLOUD_NOTICE 1 \
