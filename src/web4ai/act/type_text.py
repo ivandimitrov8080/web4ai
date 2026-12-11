@@ -1,7 +1,8 @@
 from patchright.async_api import TimeoutError
-from web4ai.act.validate import validate_type_text
 
+from web4ai.act.validate import validate_type_text
 from web4ai.lifespan import CurrentPage
+
 
 async def type_text(ref: str, text: str, page: CurrentPage) -> str:
     """

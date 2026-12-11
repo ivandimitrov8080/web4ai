@@ -2,9 +2,9 @@ from asyncio import Lock
 
 locks: dict[str, Lock] = {}
 
-def lock(id: str) -> Lock:
-    if id in locks:
-        return locks[id]
+def lock(agent_id: str) -> Lock:
+    if agent_id in locks:
+        return locks[agent_id]
     else:
-        locks[id] = Lock()
-        return locks[id]
+        locks[agent_id] = Lock()
+        return locks[agent_id]

@@ -1,6 +1,6 @@
 from fastmcp import FastMCP
 
-from web4ai.act import attach, click, go, release, see, type_text, select
+from web4ai.act import attach, click, go, page, release, see, select, type_text
 
 
 def register_tools(mcp: FastMCP):
@@ -13,3 +13,5 @@ def register_tools(mcp: FastMCP):
     mcp.tool(release.release)
     mcp.tool(select.select)
     mcp.tool(select.check)
+    mcp.tool(page.set_page)
+    mcp.tool(page.list_pages)

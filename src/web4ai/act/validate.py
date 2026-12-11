@@ -1,6 +1,4 @@
-from patchright.async_api import Error
-
-from patchright.async_api import Locator
+from patchright.async_api import Error, Locator
 
 
 async def validate_locator(loc: Locator) -> str | None:

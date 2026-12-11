@@ -3,6 +3,7 @@ from patchright.async_api import TimeoutError
 from web4ai.act.validate import validate_locator
 from web4ai.lifespan import CurrentPage
 
+
 async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
     """
     Attach a file.

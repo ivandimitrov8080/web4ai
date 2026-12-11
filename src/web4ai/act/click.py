@@ -1,10 +1,11 @@
-from typing import Optional
 
 from playwright.async_api import TimeoutError
+
 from web4ai.act.validate import validate_locator
 from web4ai.lifespan import CurrentPage
 
-async def click(ref: str, page: CurrentPage, double_click: Optional[bool]) -> str:
+
+async def click(ref: str, page: CurrentPage, double_click: bool | None) -> str:
     """
     Click an element.
     Args:

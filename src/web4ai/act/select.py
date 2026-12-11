@@ -1,6 +1,8 @@
 from playwright.async_api import TimeoutError
+
 from web4ai.act.validate import validate_locator
 from web4ai.lifespan import CurrentPage
+
 
 async def select(ref: str, options: list[str], page: CurrentPage) -> str:
     """

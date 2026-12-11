@@ -26,4 +26,4 @@ async def go(url: str, page: CurrentPage) -> str:
         await page.goto(target)
     except TimeoutError as e:
         return f"Navigation failed: {url} ({type(e).__name__})"
-    return page.url
+    return await page.aria_snapshot(mode="ai")

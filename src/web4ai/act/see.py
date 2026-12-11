@@ -1,8 +1,8 @@
-from typing import Optional
 
 from web4ai.lifespan import CurrentPage
 
-async def see(page: CurrentPage, depth: Optional[int] = None, boxes: Optional[bool] = None) -> str:
+
+async def see(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
     """
     Get the page contents.
     Args:

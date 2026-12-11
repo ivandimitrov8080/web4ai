@@ -1,5 +1,6 @@
 """Creates the shared browser resources once; inject them wherever you need."""
 from contextlib import asynccontextmanager
+from os.path import expanduser
 from pathlib import Path
 from shutil import which
 from typing import Annotated
@@ -12,18 +13,18 @@ from fastmcp.server.lifespan import lifespan
 from patchright.async_api import BrowserContext, Page, Playwright, async_playwright
 
 from web4ai.lifespan.lock import lock
-from web4ai.lifespan.page import page
+from web4ai.lifespan.page import get_page, new_page
 
 HOME = Path.home()
+
+agent_browser_dict: dict[str, BrowserContext] = {}
 
 @lifespan
 async def web_lifespan(_):
     pw = await async_playwright().start()
-    context = await pw.chromium.launch_persistent_context(
-        user_data_dir=f"{HOME}/.local/share/web4ai/profile-patchright",
+    context = await pw.chromium.launch(
         executable_path=which("chromium"),
         headless=False,
-        no_viewport=True,
         chromium_sandbox=True,
     )
 
@@ -60,13 +61,25 @@ def agent_id(ctx: Context = _current_context) -> str:
     else:
         return "default"
 
+async def get_browser_context(ctx: Context = _current_context) -> BrowserContext:
+    id = agent_id(ctx)
+    if id in agent_browser_dict:
+        return agent_browser_dict[id]
+    storage_dir =Path(expanduser(f"~/.local/share/web4ai/profile-patchright-{id}")) 
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    state = storage_dir.joinpath("state.json")
+    state.write_text("[]")
+    agent_browser_dict[id] = await ctx.lifespan_context["context"].new_context(storage_state=state)
+    return agent_browser_dict[id]
+
 @asynccontextmanager
 async def get_playwright(ctx: Context = _current_context):
     yield ctx.lifespan_context["pw"]
 
 @asynccontextmanager
-async def get_browser_context(ctx: Context = _current_context):
-    yield ctx.lifespan_context["context"]
+async def get_browser_ctx(ctx: Context = _current_context):
+    async with lock(agent_id(ctx)):
+        yield await get_browser_context(ctx)
 
 @asynccontextmanager
 async def get_crawler(ctx: Context = _current_context):
@@ -74,12 +87,12 @@ async def get_crawler(ctx: Context = _current_context):
 
 @asynccontextmanager
 async def get_current_page(ctx: Context = _current_context):
-    browser = ctx.lifespan_context["context"]
-    id = agent_id(ctx)
-    async with lock(id):
-        yield await page(browser, id)
+    async with lock(agent_id(ctx)):
+        browser: BrowserContext = await get_browser_context(ctx)
+        page = await get_page(browser) or await new_page(browser)
+        yield page
 
 PW = Annotated[Playwright, Depends(get_playwright)]
-BrowserCtx = Annotated[BrowserContext, Depends(get_browser_context)]
+BrowserCtx = Annotated[BrowserContext, Depends(get_browser_ctx)]
 Crawler = Annotated[AsyncWebCrawler, Depends(get_crawler)]
 CurrentPage = Annotated[Page, Depends(get_current_page)]
