@@ -1,17 +1,160 @@
+import functools
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+
 from fastmcp import FastMCP
+from patchright.async_api import Error, TimeoutError
 
-from web4ai.act import attach, click, go, page, release, see, select, type_text
+from web4ai.lifespan import BrowserCtx, CurrentPage, page
 
+WEB_SCHEMES = {"http", "https"}
+
+def resolve(base: str, href: str) -> str | None:
+    h = (href or "").strip()
+    if not h or h.startswith("#"):
+        return None
+    absu = urljoin(base or "", h)
+    if urlsplit(absu).scheme.lower() not in WEB_SCHEMES:
+        return None
+    return absu
+
+async def go(url: str, page: CurrentPage) -> str:
+    """
+    Visit a URL in the current browser page.
+    Args:
+      url: Absolute or relative URL.
+    """
+    target = resolve(page.url or "", url)
+    if target is None:
+        return f"Scheme not supported or no-op: {url}"
+    await page.goto(target)
+    return await page.aria_snapshot(mode="ai")
+
+async def see(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
+    """
+    Get the page contents.
+    Args:
+        boxes : Union[bool, None]
+            When `true`, appends each element's bounding box as `[box=x,y,width,height]` to the snapshot. Coordinates are
+            relative to the viewport, in CSS pixels, as returned by
+            [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
+            Defaults to `false`.
+        depth : Union[int, None]
+            When specified, limits the depth of the snapshot.
+
+    """
+    return await page.aria_snapshot(mode='ai', depth=depth, boxes=boxes)
+
+async def click(ref: str, page: CurrentPage, double_click: bool | None) -> str:
+    """
+    Click an element.
+    Args:
+      ref: The ref found in see
+      double: whether to double click (False)
+    """
+    el = page.get_by_ref(ref).first
+    if double_click:
+        await el.dblclick()
+    else:
+        await el.click()
+    return "ok"
+
+async def hover(ref: str, page: CurrentPage) -> str:
+    """
+    Hover over an element.
+    Args:
+      ref: The ref found in see
+    """
+    el = page.get_by_ref(ref).first
+    await el.hover()
+    return "ok"
+
+async def type_text(ref: str, text: str, page: CurrentPage) -> str:
+    """
+    Type text into an element.
+    Args:
+      ref: The ref found in aria_snapshot
+    """
+    text = text.strip()
+    el = page.get_by_ref(ref).first
+    await el.press_sequentially(text, timeout=2000)
+    return "ok"
+
+async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
+    """
+    Attach one or multiple files.
+    Args:
+      ref: The ref found in see
+    """
+    valid = list(filter(lambda f: Path(f).exists(), files))
+    invalid = list(filter(lambda f: f not in valid, files))
+    el = page.get_by_ref(ref).first
+    async with page.expect_file_chooser() as fc:
+        await el.click()
+        chooser = await fc.value
+        await chooser.set_files(valid)
+    if invalid:
+        return f"The following files were not found on disk {invalid}"
+    return "ok"
+
+
+
+async def select(ref: str, options: list[str], page: CurrentPage) -> str:
+    """
+    Select an option or multiple on an element.
+    Args:
+      ref: The ref found in see.
+      options: The options to select.
+    """
+    el = page.get_by_ref(ref).first
+    return str(await el.select_option(options, timeout=2000))
+
+async def check(ref: str, checked: bool, page: CurrentPage) -> str:
+    """
+    Check or uncheck a checkbox.
+    Args:
+      ref: The ref found in see.
+      checked: Set the checked val.
+    """
+    el = page.get_by_ref(ref).first
+    await el.set_checked(checked, timeout=2000)
+    return "ok"
+
+async def set_page(browser: BrowserCtx, url: str) -> list[str]:
+    """
+    Set the current active page that tools act on
+    Args:
+      url: The URL of the page
+    Returns:
+      A list of all the pages where the current page is marked with >
+    """
+    await page.set_page(browser, url)
+    return await page.list_all_pages(browser)
+
+async def list_pages(browser: BrowserCtx) -> list[str]:
+    """
+    Get a list of all pages
+    Returns:
+      A list of all the pages where the current page is marked with >
+    """
+    return await page.list_all_pages(browser)
+
+async def release(browser: BrowserCtx):
+    await browser.close()
+    return "ok"
+
+def safe(fn):
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await fn(*args, **kwargs)
+        except TimeoutError as e:
+            return f"TimeoutError: {e.message}"
+        except Error as e:
+            return f"{e.name or type(e).__name__}: {e.message}"
+    return wrapper
 
 def register_tools(mcp: FastMCP):
-    mcp.tool(see.see)
-    mcp.tool(go.go)
-    mcp.tool(click.click)
-    mcp.tool(click.hover)
-    mcp.tool(type_text.type_text)
-    mcp.tool(attach.attach)
-    mcp.tool(release.release)
-    mcp.tool(select.select)
-    mcp.tool(select.check)
-    mcp.tool(page.set_page)
-    mcp.tool(page.list_pages)
+    tools = [see, go, click, hover, type_text, attach, release, select, check, set_page, list_pages]
+    for t in tools:
+        mcp.tool(safe(t))

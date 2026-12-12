@@ -4,7 +4,7 @@ from re import search
 from fastmcp import Client
 from fastmcp.client.client import CallToolResult
 from mcp_types import TextContent
-
+import json
 SERVER = "http://127.0.0.1:5353/mcp"
 client = Client(SERVER)
 
@@ -20,6 +20,14 @@ def get_ref(text: str, content: str) -> str:
             ref = search("\\[ref=(.*)\\]", l)
             return ref.group(1) if ref else ""
     return ""
+
+async def show_schema():
+    async with Client("http://127.0.0.1:5353/mcp") as client:
+        tools = await client.list_tools()
+        schemas = list(map(lambda t: {"name": t.name,
+                                      "description": t.description,
+                                      "input": t.input_schema}, tools))
+        print(json.dumps(schemas, indent=2))
 
 def go(url: str, id: int):
     return client.call_tool("go", {"url": url}, meta={"agent_id": id})
@@ -48,6 +56,7 @@ async def call_page(id):
 async def main():
     async with client:
         async with TaskGroup() as tg:
+            await show_schema()
             for i in range(1):
                 tg.create_task(call_page(i))
 
