@@ -1,3 +1,4 @@
+import asyncio
 import functools
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -8,6 +9,7 @@ from patchright.async_api import Error, TimeoutError
 from web4ai.lifespan import BrowserCtx, CurrentPage, page
 
 WEB_SCHEMES = {"http", "https"}
+CHALLENGE_MARKERS = ("Checking your browser", "Just a moment", "cf-browser-verification")
 
 def resolve(base: str, href: str) -> str | None:
     h = (href or "").strip()
@@ -27,7 +29,12 @@ async def go(url: str, page: CurrentPage) -> str:
     target = resolve(page.url or "", url)
     if target is None:
         return f"Scheme not supported or no-op: {url}"
-    await page.goto(target)
+    response = await page.goto(target)
+    body = str(await response.body()) if response else ""
+    if any(m in body for m in CHALLENGE_MARKERS):
+        await asyncio.sleep(10)
+    if response and response.status not in range(200, 300):
+        return f"Error: {response.status_text}, {await response.body()}"
     return await page.aria_snapshot(mode="ai")
 
 async def see(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
@@ -86,15 +93,14 @@ async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
     Args:
       ref: The ref found in see
     """
-    valid = list(filter(lambda f: Path(f).exists(), files))
-    invalid = list(filter(lambda f: f not in valid, files))
+    invalid = list(filter(lambda f: not Path(f).exists(), files))
+    if invalid:
+        return f"The following files were not found on disk {invalid}"
     el = page.get_by_ref(ref).first
     async with page.expect_file_chooser() as fc:
         await el.click()
         chooser = await fc.value
-        await chooser.set_files(valid)
-    if invalid:
-        return f"The following files were not found on disk {invalid}"
+        await chooser.set_files(files)
     return "ok"
 
 

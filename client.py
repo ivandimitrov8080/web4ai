@@ -47,10 +47,11 @@ def release(id: int):
 async def call_page(id):
     #print((await client.call_tool("search", {"query": "nixos wiki"})).content[0].text)
     async with TaskGroup() as tg:
-        tg.create_task(go("https://demo.automationtesting.in/Register.html", id))
+        await go("https://demo.automationtesting.in/Register.html", id)
         #tg.create_task(type_text("html > body > section > div > div > div:nth-of-type(2) > form > div:nth-of-type(2) > div > textarea", "/home/ivand/pic/carb.jpg", id))
         ref = get_ref("Choose File", get_tool_text(await tg.create_task(see(id))))
-        tg.create_task(attach(ref, "/home/ivand/pic/wd.jpg", id))
+        print(ref or "No ref")
+        print(get_tool_text(await attach(ref, "/home/ivand/pic/wd.jpg", id)))
         #tg.create_task(release(id))
 
 async def main():
