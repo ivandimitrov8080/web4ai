@@ -1,3 +1,4 @@
+import asyncio
 import json
 from enum import Enum
 from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlparse
@@ -14,6 +15,9 @@ from toon import encode
 
 from web4ai.lifespan import Crawler
 from web4ai.util import rg
+
+search_lock = asyncio.Lock()
+fetch_lock = asyncio.Lock()
 
 search_schema = {
     "name": "ddg-lite",
@@ -109,17 +113,18 @@ async def search(query: str,
       page: The results page to query.
       kp: Save search (-2 off, -1 moderate, 1 strict)
     """
-    params = {"q": query, "kl": kl, "kp": str(kp.value)}
-    if df:
-        params["df"] = df.value
-    if page:
-        params["s"] = str(page * 10)
-    url = f"https://lite.duckduckgo.com/lite?{urlencode(params)}"
-    r = await crawler.arun(
-        url,
-        config=search_config,
-    )
-    return postprocess_search(r.extracted_content)
+    async with search_lock:
+        params = {"q": query, "kl": kl, "kp": str(kp.value)}
+        if df:
+            params["df"] = df.value
+        if page:
+            params["s"] = str(page * 10)
+        url = f"https://lite.duckduckgo.com/lite?{urlencode(params)}"
+        r = await crawler.arun(
+            url,
+            config=search_config,
+        )
+        return postprocess_search(r.extracted_content)
 
 
 async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end = 10_000_000) -> str:
@@ -138,12 +143,13 @@ async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end 
     start: The start line before filtering with a pattern. Default: 1
     end: The end line before filtering with a pattern. Default: 10_000_000
     """
-    r = await crawler.arun(url, config=fetch_config)
-    if r.markdown is not None:
-        lines = r.markdown.splitlines()[start-1:end]
-        return rg("\n".join(lines), pattern)
-    else:
-        return "Fetch returned no content."
+    async with fetch_lock:
+        r = await crawler.arun(url, config=fetch_config)
+        if r.markdown is not None:
+            lines = r.markdown.splitlines()[start-1:end]
+            return rg("\n".join(lines), pattern)
+        else:
+            return "Fetch returned no content."
 
 def register_tools(mcp: FastMCP):
     mcp.tool(search)
