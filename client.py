@@ -67,6 +67,7 @@ async def call_act(client):
 async def main():
     async with client:
         print(get_tool_text(await fetch("https://www.httpbin.org/forms/post")))
+        print(get_tool_text(await go("https://www.httpbin.org/forms/post", 0)))
         #await call_act(client)
 
 run(main())

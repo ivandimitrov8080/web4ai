@@ -20,11 +20,13 @@ def resolve(base: str, href: str) -> str | None:
         return None
     return absu
 
-async def go(url: str, page: CurrentPage) -> str:
+async def goto(url: str, page: CurrentPage) -> str:
     """
     Visit a URL in the current browser page.
     Args:
       url: Absolute or relative URL.
+    Return:
+      The aria_snapshot of the page after navigating.
     """
     target = resolve(page.url or "", url)
     if target is None:
@@ -37,9 +39,9 @@ async def go(url: str, page: CurrentPage) -> str:
         return f"Error: {response.status_text}, {await response.body()}"
     return await page.aria_snapshot(mode="ai")
 
-async def see(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
+async def aria_snapshot(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
     """
-    Get the page contents.
+    Current page contents with refs for each element.
     Args:
         boxes : Union[bool, None]
             When `true`, appends each element's bounding box as `[box=x,y,width,height]` to the snapshot. Coordinates are
@@ -48,7 +50,8 @@ async def see(page: CurrentPage, depth: int | None = None, boxes: bool | None = 
             Defaults to `false`.
         depth : Union[int, None]
             When specified, limits the depth of the snapshot.
-
+    Return:
+      The current page contents.
     """
     return await page.aria_snapshot(mode='ai', depth=depth, boxes=boxes)
 
@@ -105,7 +108,7 @@ async def attach(ref: str, files: list[str], page: CurrentPage) -> str:
 
 
 
-async def select(ref: str, options: list[str], page: CurrentPage) -> str:
+async def select_option(ref: str, options: list[str], page: CurrentPage) -> str:
     """
     Select an option or multiple on an element.
     Args:
@@ -115,7 +118,7 @@ async def select(ref: str, options: list[str], page: CurrentPage) -> str:
     el = page.get_by_ref(ref).first
     return str(await el.select_option(options, timeout=2000))
 
-async def check(ref: str, checked: bool, page: CurrentPage) -> str:
+async def set_checked(ref: str, checked: bool, page: CurrentPage) -> str:
     """
     Check or uncheck a checkbox.
     Args:
@@ -126,7 +129,7 @@ async def check(ref: str, checked: bool, page: CurrentPage) -> str:
     await el.set_checked(checked, timeout=2000)
     return "ok"
 
-async def set_page(browser: BrowserCtx, url: str) -> list[str]:
+async def set_current_page(browser: BrowserCtx, url: str) -> list[str]:
     """
     Set the current active page that tools act on
     Args:
@@ -137,7 +140,7 @@ async def set_page(browser: BrowserCtx, url: str) -> list[str]:
     await page.set_page(browser, url)
     return await page.list_all_pages(browser)
 
-async def list_pages(browser: BrowserCtx) -> list[str]:
+async def list_all_pages(browser: BrowserCtx) -> list[str]:
     """
     Get a list of all pages
     Returns:
@@ -161,6 +164,16 @@ def safe(fn):
     return wrapper
 
 def register_tools(mcp: FastMCP):
-    tools = [see, go, click, hover, type_text, attach, release, select, check, set_page, list_pages]
+    tools = [aria_snapshot,
+             goto,
+             click,
+             hover,
+             type_text,
+             attach,
+             release,
+             select_option,
+             set_checked,
+             set_current_page,
+             list_all_pages]
     for t in tools:
         mcp.tool(safe(t))
