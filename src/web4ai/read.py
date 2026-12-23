@@ -119,30 +119,45 @@ async def search(query: str,
         return postprocess_search(r.extracted_content)
 
 
-async def fetch(url: str, crawler: Crawler, pattern: str = ".*", start = 1, end = 10_000_000) -> str:
+async def fetch(url: str,
+                crawler: Crawler,
+                pattern: str = ".*",
+                start = 1,
+                end = 10_000_000) -> str:
     """Fetch a url and get the content with line numbers. Optionally use RipGrep to filter large output.
     Max 500 lines will be returned. Workflow is like so:
     If page is small and 500 lines are enough then it works.
     If 500 lines are not enough then:
     1. Filter for a match to get the line number
-    2. Use the tool again to get a range of lines for the content without a regex pattern (default is .*)
+    2. Use the tool again to get a range of lines for the content without a regex pattern
 
     Args:
     url: The url to fetch.
 
     Optional args:
-    pattern: A RipGrep regex pattern to use for filtering content. Default: .*
-    start: The start line before filtering with a pattern. Default: 1
-    end: The end line before filtering with a pattern. Default: 10_000_000
+    pattern: A RipGrep regex pattern to use for filtering content.
+    start: The start line before filtering with a pattern.
+    end: The end line before filtering with a pattern.
     """
     async with fetch_lock:
         r = await crawler.arun(url, config=fetch_config)
-        if r.markdown is not None:
-            lines = r.markdown.splitlines()[start-1:end]
-            return rg("\n".join(lines), pattern)
+        if r.markdown:
+            return rg("\n".join(r.markdown.splitlines()[start-1:end]), pattern)
         else:
             return "Fetch returned no content."
+
+async def aria_snapshot(url: str, crawler: Crawler) -> str:
+    """Fetch a url and get the aria_snapshot of the page.
+
+    Args:
+    url: The url to get the aria_snapshot of.
+    """
+    async with fetch_lock:
+        shared_data = {"aria_snapshot": True, "snapshot": "No content."}
+        await crawler.arun(url, config=fetch_config.clone(shared_data=shared_data))
+        return shared_data["snapshot"]
 
 def register_tools(mcp: FastMCP):
     mcp.tool(search)
     mcp.tool(fetch)
+    mcp.tool(aria_snapshot)

@@ -1,17 +1,17 @@
-"""Creates the shared browser resources once; inject them wherever you need."""
 from contextlib import asynccontextmanager
 from os.path import expanduser
 from pathlib import Path
 from shutil import which
 from typing import Annotated
 
-from crawl4ai import AsyncWebCrawler, BrowserConfig, UndetectedAdapter
+from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, UndetectedAdapter
 from crawl4ai.async_crawler_strategy import AsyncPlaywrightCrawlerStrategy
 from fastmcp import Context
 from fastmcp.dependencies import CurrentContext, Depends
 from fastmcp.server.lifespan import lifespan
 from patchright.async_api import (
     BrowserContext,
+    Error,
     Page,
     Playwright,
     async_playwright,
@@ -19,6 +19,18 @@ from patchright.async_api import (
 
 from web4ai.lifespan.lock import lock
 from web4ai.lifespan.page import get_page, new_page
+
+
+async def _capture_aria(page: Page, *, config: CrawlerRunConfig, **_) -> Page:
+    data = config.shared_data
+    if not (data.get("aria_snapshot")):
+        return page
+    try:
+        data["snapshot"] = await page.locator("body").aria_snapshot()
+        return page
+    except Error:
+        data["snapshot"] = "Error getting aria snapshot."
+        return page
 
 HOME = Path.home()
 
@@ -40,6 +52,7 @@ async def web_lifespan(_):
         browser_config=browser_config,
         browser_adapter=UndetectedAdapter(),
     )
+    strategy.set_hook("before_return_html", _capture_aria)
     crawler = AsyncWebCrawler(crawler_strategy=strategy, config=browser_config)
     await crawler.start()
 

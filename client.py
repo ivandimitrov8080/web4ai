@@ -45,7 +45,7 @@ def release(id: int):
     return client.call_tool("release", meta={"agent_id": id})
 
 def fetch(url: str):
-    return client.call_tool("fetch", {"url": url})
+    return client.call_tool("fetch", {"url": url, "aria_snapshot": True})
 
 async def call_page(id):
     #print((await client.call_tool("search", {"query": "nixos wiki"})).content[0].text)
@@ -67,7 +67,6 @@ async def call_act(client):
 async def main():
     async with client:
         print(get_tool_text(await fetch("https://www.httpbin.org/forms/post")))
-        print(get_tool_text(await go("https://www.httpbin.org/forms/post", 0)))
         #await call_act(client)
 
 run(main())
