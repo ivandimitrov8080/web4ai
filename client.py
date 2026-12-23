@@ -44,6 +44,9 @@ def attach(ref: str, file: str, id: int):
 def release(id: int):
     return client.call_tool("release", meta={"agent_id": id})
 
+def fetch(url: str):
+    return client.call_tool("fetch", {"url": url})
+
 async def call_page(id):
     #print((await client.call_tool("search", {"query": "nixos wiki"})).content[0].text)
     async with TaskGroup() as tg:
@@ -54,11 +57,16 @@ async def call_page(id):
         print(get_tool_text(await attach(ref, "/home/ivand/pic/wd.jpg", id)))
         #tg.create_task(release(id))
 
+async def call_act(client):
+    async with TaskGroup() as tg:
+        await show_schema()
+        print(await client.call_tool("fetch", {"url": "https://www.httpbin.org/forms/post"}))
+        for i in range(1):
+            tg.create_task(call_page(i))
+
 async def main():
     async with client:
-        async with TaskGroup() as tg:
-            await show_schema()
-            for i in range(1):
-                tg.create_task(call_page(i))
+        print(get_tool_text(await fetch("https://www.httpbin.org/forms/post")))
+        #await call_act(client)
 
 run(main())

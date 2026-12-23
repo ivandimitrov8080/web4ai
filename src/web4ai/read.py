@@ -8,7 +8,6 @@ from crawl4ai import (
     CrawlerRunConfig,
     DefaultMarkdownGenerator,
     JsonCssExtractionStrategy,
-    PruningContentFilterLXML,
 )
 from fastmcp import FastMCP
 from toon import encode
@@ -73,17 +72,10 @@ search_config = CrawlerRunConfig(
 )
 
 fetch_config = CrawlerRunConfig(
-    excluded_tags=["nav", "footer", "header", "aside", "form"],
-    exclude_external_links=True,
-    exclude_social_media_links=True,
-    exclude_domains=["medium.com"],
-    word_count_threshold=10,
     remove_overlay_elements=True,
     remove_consent_popups=True,
-    cache_mode=CacheMode.ENABLED,
-    markdown_generator=DefaultMarkdownGenerator(
-        content_filter=PruningContentFilterLXML(
-            threshold=0.45, threshold_type="dynamic", min_word_threshold=5)),
+    cache_mode=CacheMode.BYPASS,
+    markdown_generator=DefaultMarkdownGenerator(),
 )
 
 class DateFilter(str, Enum):
