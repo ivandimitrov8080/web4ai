@@ -23,7 +23,7 @@ from web4ai.lifespan.page import get_page, new_page
 
 async def _capture_aria(page: Page, *, config: CrawlerRunConfig, **_) -> Page:
     data = config.shared_data
-    if not (data.get("aria_snapshot")):
+    if not (data and data.get("aria_snapshot")):
         return page
     try:
         data["snapshot"] = await page.locator("body").aria_snapshot()
