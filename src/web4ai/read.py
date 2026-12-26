@@ -146,7 +146,7 @@ async def fetch(url: str,
         else:
             return "Fetch returned no content."
 
-async def aria_snapshot(url: str, crawler: Crawler) -> str:
+async def aria_snapshot_read(url: str, crawler: Crawler) -> str:
     """Fetch a url and get the aria_snapshot of the page.
 
     Args:
@@ -160,4 +160,4 @@ async def aria_snapshot(url: str, crawler: Crawler) -> str:
 def register_tools(mcp: FastMCP):
     mcp.tool(search)
     mcp.tool(fetch)
-    mcp.tool(aria_snapshot)
+    mcp.tool(aria_snapshot_read)

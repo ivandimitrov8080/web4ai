@@ -39,7 +39,7 @@ async def goto(url: str, page: CurrentPage) -> str:
         return f"Error: {response.status_text}, {await response.body()}"
     return await page.aria_snapshot(mode="ai")
 
-async def aria_snapshot(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
+async def aria_snapshot_act(page: CurrentPage, depth: int | None = None, boxes: bool | None = None) -> str:
     """
     Current page contents with refs for each element.
     Args:
@@ -164,7 +164,7 @@ def safe(fn):
     return wrapper
 
 def register_tools(mcp: FastMCP):
-    tools = [aria_snapshot,
+    tools = [aria_snapshot_act,
              goto,
              click,
              hover,
