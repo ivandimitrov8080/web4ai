@@ -92,23 +92,14 @@ class SafeSearch(int, Enum):
 
 async def search(query: str,
                  crawler: Crawler,
-                 kl: str = "wt-wt",
-                 df: DateFilter = DateFilter.NONE,
-                 page: int = 0,
-                 kp: SafeSearch = SafeSearch.OFF) -> str:
+                 page: int = 0) -> str:
     """Search the web for query.
     Args:
       query: The search terms to look up.
-      n: Limit the number of results returned (max 10)
-      kl: The duckduckgo region to search in.
-      df: The date filter - query results published in this window.
       page: The results page to query.
-      kp: Save search (-2 off, -1 moderate, 1 strict)
     """
     async with search_lock:
-        params = {"q": query, "kl": kl, "kp": str(kp.value)}
-        if df:
-            params["df"] = df.value
+        params = {"q": query, "kl": "wt-wt", "kp": str(SafeSearch.OFF.value)}
         if page:
             params["s"] = str(page * 10)
         url = f"https://lite.duckduckgo.com/lite?{urlencode(params)}"
